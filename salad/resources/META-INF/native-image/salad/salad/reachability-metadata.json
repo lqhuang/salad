@@ -1,0 +1,37 @@
+{
+  "reflection": [
+    {
+      "type": "org.treesitter.TSNode",
+      "jniAccessible": true,
+      "unsafeAllocated": true,
+      "fields": [
+        { "name": "context0" },
+        { "name": "context1" },
+        { "name": "context2" },
+        { "name": "context3" },
+        { "name": "idPtr" },
+        { "name": "treePtr" }
+      ]
+    },
+    {
+      "type": "org.treesitter.TSPoint",
+      "jniAccessible": true,
+      "unsafeAllocated": true,
+      "fields": [
+        { "name": "column" },
+        { "name": "row" }
+      ]
+    },
+    {
+      "type": "salad.Formatter$Utf8Reader",
+      "jniAccessible": true,
+      "methods": [
+        { "name": "read", "parameterTypes": ["byte[]", "int", "org.treesitter.TSPoint"] }
+      ]
+    }
+  ],
+  "resources": [
+    { "glob": "lib/*-tree-sitter.*" },
+    { "glob": "lib/*-tree-sitter-scala.*" }
+  ]
+}
