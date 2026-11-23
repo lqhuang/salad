@@ -12,6 +12,14 @@ trait SaladModule extends ScalaModule {
 }
 
 object modules extends Module {
+  object editors extends Module {
+    object vscode extends mill.scalajslib.ScalaJSModule {
+      def scalaVersion = salad.cli.scalaVersion()
+      def scalaJSVersion = "1.23.0"
+      def moduleKind = mill.scalajslib.api.ModuleKind.ESModule
+    }
+  }
+
   object salad extends Module {
     object core extends GrammarModule
 

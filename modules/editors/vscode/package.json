@@ -1,0 +1,30 @@
+{
+  "name": "salad",
+  "displayName": "Salad",
+  "publisher": "lqhuang",
+  "version": "0.1.0",
+  "description": "Format and lint Scala buffers with the Salad CLI.",
+  "engines": { "vscode": "^1.100.0" },
+  "extensionKind": ["workspace"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false }, "virtualWorkspaces": { "supported": false } },
+  "main": "./dist/extension.cjs",
+  "source": "extension.mjs",
+  "targets": { "main": { "context": "node", "includeNodeModules": false, "outputFormat": "commonjs" } },
+  "activationEvents": ["onLanguage:scala"],
+  "contributes": {
+    "languages": [{ "id": "scala", "extensions": [".scala"], "aliases": ["Scala"] }],
+    "commands": [{ "command": "salad.updateBinary", "title": "Salad: Update Binary" }],
+    "configuration": { "title": "Salad", "properties": {
+      "salad.useBundledArtifact": { "type": "boolean", "default": true, "scope": "machine", "description": "Download and cache the Salad binary from GitHub releases." },
+      "salad.executablePath": { "type": "string", "default": "", "scope": "machine", "description": "Absolute path to the Salad binary. Only applies when salad.useBundledArtifact is false. Leave empty to search PATH." },
+      "salad.downloadChannel": { "type": "string", "enum": ["stable", "beta"], "default": "stable", "scope": "machine", "description": "Release channel for the managed binary. Beta includes prereleases." }
+    } }
+  },
+  "packageManager": "pnpm@12.18.0",
+  "devDependencies": { "parcel": "3.0.0-alpha.3" },
+  "scripts": {
+    "build": "(cd ../../.. && ./mill modules.editors.vscode.fullLinkJS) && parcel build --no-source-maps",
+    "vscode:prepublish": "pnpm run build",
+    "test": "node --test test/*.test.mjs"
+  }
+}
