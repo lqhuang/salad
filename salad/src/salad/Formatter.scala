@@ -10,7 +10,7 @@ object Formatter:
   def format(source: String, profile: Profile, indentWidth: Int = 2): String =
     require(indentWidth == 2 || indentWidth == 4, "indentWidth must be 2 or 4")
     val parser = new TSParser
-    require(parser.setLanguage(new TreeSitterScala), "incompatible Scala grammar")
+    require(parser.setLanguage(ScalaGrammar.language), "incompatible Scala grammar")
     val input = Document(source, parser, profile, indentWidth)
     val output = input.formatted
     val check = Document(output, parser, profile, indentWidth)

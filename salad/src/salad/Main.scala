@@ -11,8 +11,9 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 object Main {
-  private val usage = "Usage: salad fmt [--check] [--config path] [paths or -]"
-  private case class Layout(profile: Profile, indentWidth: Int)
+  private val usage = "Usage: salad fmt [--check] [--config path] [paths or -]\n" +
+    "       salad lint [--fix] [--fail-on-warning] [--format text|json] [--config path] [paths or -]"
+  private case class Layout(profile: Profile, indentWidth: Int, lint: LintConfig)
 
   def main(args: Array[String]): Unit = {
     val status = run(args.toIndexedSeq, Path.of("").toAbsolutePath.normalize(), System.in, System.out, System.err)
@@ -21,21 +22,36 @@ object Main {
 
   private[salad] def run(args: Seq[String], cwd: Path, in: InputStream, out: PrintStream, err: PrintStream): Int =
     try {
-      if (args == Seq("--help") || args == Seq("fmt", "--help")) {
+      if (args == Seq("--help") || args == Seq("fmt", "--help") || args == Seq("lint", "--help")) {
         out.println(usage)
         return 0
       }
-      if (!args.headOption.contains("fmt")) throw new IllegalArgumentException(usage)
+      if (!args.headOption.exists(Set("fmt", "lint"))) throw new IllegalArgumentException(usage)
+      val lint = args.head == "lint"
       var check = false
+      var fix = false
+      var failOnWarning = false
+      var outputFormat = "text"
       var config = Option.empty[Path]
       val inputs = Vector.newBuilder[String]
       var rest = args.tail.toList
       var options = true
       while (rest.nonEmpty) {
         rest match {
-          case "--check" :: tail if options =>
+          case "--check" :: tail if options && !lint =>
             check = true
             rest = tail
+          case "--fix" :: tail if options && lint =>
+            fix = true
+            rest = tail
+          case "--fail-on-warning" :: tail if options && lint =>
+            failOnWarning = true
+            rest = tail
+          case "--format" :: format :: tail if options && lint && Set("text", "json")(format) =>
+            outputFormat = format
+            rest = tail
+          case "--format" :: _ if options && lint =>
+            throw new IllegalArgumentException("--format requires text or json")
           case "--config" :: path :: tail if options && !path.startsWith("-") && config.isEmpty =>
             config = Some(cwd.resolve(path))
             rest = tail
@@ -57,6 +73,8 @@ object Main {
       if (paths.contains("-") && paths != Vector("-"))
         throw new IllegalArgumentException("stdin (-) cannot be combined with other inputs")
       val layout = readLayout(config.getOrElse(cwd.resolve("salad.json")), optional = config.isEmpty)
+
+      if (lint) return runLint(paths, cwd, in, out, err, layout.lint, fix, failOnWarning, outputFormat)
 
       if (paths == Vector("-")) {
         val source = at("<stdin>")(UTF_8.newDecoder().decode(ByteBuffer.wrap(in.readAllBytes())).toString)
@@ -98,7 +116,7 @@ object Main {
     catch { case e: ujson.ParsingFailedException => throw new IllegalArgumentException(s"invalid JSON: ${e.getMessage}") }
     value match {
       case obj: ujson.Obj =>
-        obj.value.keysIterator.find(key => key != "profile" && key != "indentWidth").foreach { key =>
+        obj.value.keysIterator.find(key => !Set("profile", "indentWidth", "lint")(key)).foreach { key =>
           throw new IllegalArgumentException(s"unknown config key: $key")
         }
         val profile = obj.value.get("profile") match {
@@ -111,9 +129,52 @@ object Main {
           case Some(ujson.Num(4)) => 4
           case _ => throw new IllegalArgumentException("indentWidth must be 2 or 4")
         }
-        Layout(profile, indentWidth)
+        Layout(profile, indentWidth, LintConfig.fromJson(obj.value.getOrElse("lint", ujson.Obj())))
       case _ => throw new IllegalArgumentException("expected a JSON object")
     }
+  }
+
+  private def runLint(paths: Vector[String], cwd: Path, in: InputStream, out: PrintStream, err: PrintStream,
+      config: LintConfig, fix: Boolean, failOnWarning: Boolean, outputFormat: String): Int = {
+    val stdin = paths == Vector("-")
+    require(!(stdin && fix && outputFormat == "json"), "--fix - cannot be combined with --format json")
+    val inputs = if (stdin) {
+      Vector((Option.empty[Path], "<stdin>", at("<stdin>")(UTF_8.newDecoder().decode(ByteBuffer.wrap(in.readAllBytes())).toString)))
+    } else {
+      (if (paths.isEmpty) Vector(".") else paths).flatMap(p => scalaFiles(cwd.resolve(p).normalize()))
+        .distinct.sortBy(_.toString).map { path =>
+          val label = if (path.startsWith(cwd)) cwd.relativize(path).toString else path.toString
+          (Some(path), label, at(label)(Files.readString(path, UTF_8)))
+        }
+    }
+    // Analyze every input and proposed output before the first write.
+    val results = inputs.map { (path, label, source) =>
+      val result = at(label)(Linter.lint(source, config, fix))
+      (path, label, source, result)
+    }
+    if (fix) results.foreach { (path, label, source, result) =>
+      path match {
+        case Some(p) if result.source != source => at(label)(replace(p, result.source))
+        case None => out.write(result.source.getBytes(UTF_8))
+        case _ => ()
+      }
+    }
+    val diagnostics = results.flatMap((_, label, _, result) => result.diagnostics.map(label -> _))
+    if (outputFormat == "json") {
+      out.println(ujson.write(ujson.Arr.from(diagnostics.map { (path, d) =>
+        ujson.Obj("path" -> path, "ruleId" -> d.ruleId, "severity" -> d.severity.label, "message" -> d.message,
+          "line" -> d.line, "column" -> d.column, "endLine" -> d.endLine, "endColumn" -> d.endColumn,
+          "startByte" -> d.startByte, "endByte" -> d.endByte, "approximate" -> d.approximate,
+          "fix" -> d.fix.fold[ujson.Value](ujson.Null)(e => ujson.Obj(
+            "startByte" -> e.startByte, "endByte" -> e.endByte, "replacement" -> e.replacement)))
+      })))
+    } else {
+      val stream = if (stdin && fix) err else out
+      diagnostics.foreach { (path, d) =>
+        stream.println(s"$path:${d.line}:${d.column}: ${d.severity.label} ${d.ruleId}: ${d.message}")
+      }
+    }
+    if (diagnostics.exists((_, d) => d.severity == Severity.Error || failOnWarning)) 1 else 0
   }
 
   private def scalaFiles(path: Path): Vector[Path] = {

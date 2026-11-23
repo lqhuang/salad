@@ -9,9 +9,53 @@ object salad extends ScalaModule {
   def prependShellScript = ""
   def mvnDeps = Seq(
     mvn"com.lihaoyi::ujson:4.4.3",
-    mvn"io.github.bonede:tree-sitter:0.26.3",
-    mvn"io.github.bonede:tree-sitter-scala:0.24.0"
+    mvn"io.github.bonede:tree-sitter:0.26.6"
   )
+
+  def scalaGrammarResources = Task {
+    val version = "0.26.13"
+    val expectedSha256 = "267a391d612c6c39df78d10925d635d7303e42d58994f309205ddde1bc7350a7"
+    val client = java.net.http.HttpClient.newBuilder()
+      .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+      .build()
+    val request = java.net.http.HttpRequest.newBuilder(
+      java.net.URI.create(s"https://github.com/tree-sitter/tree-sitter-scala/releases/download/v$version/tree-sitter-scala.tar.gz")
+    ).GET().build()
+    val response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
+    require(response.statusCode() == 200, s"failed to download tree-sitter-scala v$version: HTTP ${response.statusCode()}")
+    val bytes = response.body()
+    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes).map("%02x".format(_)).mkString
+    require(digest == expectedSha256, s"unexpected tree-sitter-scala SHA-256: $digest")
+
+    val archive = Task.dest / s"tree-sitter-scala-$version.tar.gz"
+    os.write(archive, bytes)
+    val srcRoot = Task.dest / "tree-sitter-scala"
+    os.makeDir.all(srcRoot)
+    os.proc("tar", "-xzf", archive, "-C", srcRoot, "src").call()
+
+    val osName = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT)
+    val archName = System.getProperty("os.arch").toLowerCase(java.util.Locale.ROOT)
+    val (osPart, ext) =
+      if osName.contains("mac") then ("macos", "dylib")
+      else if osName.contains("linux") then ("linux-gnu", "so")
+      else throw IllegalStateException(s"unsupported OS for tree-sitter-scala build: $osName")
+    val archPart =
+      if archName.contains("aarch64") || archName.contains("arm64") then "aarch64"
+      else if archName.contains("amd64") || archName.contains("x86_64") then "x86_64"
+      else throw IllegalStateException(s"unsupported arch for tree-sitter-scala build: $archName")
+
+    val resourcesDir = Task.dest / "resources"
+    val libDir = resourcesDir / "lib"
+    os.makeDir.all(libDir)
+    val srcDir = srcRoot / "src"
+    val outLib = libDir / s"$archPart-$osPart-tree-sitter-scala.$ext"
+    val cc = sys.env.getOrElse("CC", "cc")
+    os.proc(cc, "-shared", "-fPIC", "-O2", s"-I$srcDir", srcDir / "parser.c", srcDir / "scanner.c", "-o", outLib).call()
+    PathRef(resourcesDir)
+  }
+
+  override def resources = Task { super.resources() ++ Seq(scalaGrammarResources()) }
+
   object test extends ScalaTests, TestModule.Utest {
     def utestVersion = "0.9.5"
     def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.scala-lang::scala3-compiler:${salad.scalaVersion()}")
