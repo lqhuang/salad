@@ -1,4 +1,4 @@
-package salad
+package salad.core
 
 import org.treesitter.TSLanguage
 import org.treesitter.utils.NativeUtils

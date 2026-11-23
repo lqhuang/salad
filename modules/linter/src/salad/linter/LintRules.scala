@@ -1,4 +1,4 @@
-package salad
+package salad.linter
 
 import org.treesitter.TSNode
 

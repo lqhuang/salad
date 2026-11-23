@@ -23,14 +23,14 @@
       ]
     },
     {
-      "type": "salad.Formatter$Utf8Reader",
+      "type": "salad.formatter.Formatter$Utf8Reader",
       "jniAccessible": true,
       "methods": [
         { "name": "read", "parameterTypes": ["byte[]", "int", "org.treesitter.TSPoint"] }
       ]
     },
     {
-      "type": "salad.LintDocument$Utf8Reader",
+      "type": "salad.linter.LintDocument$Utf8Reader",
       "jniAccessible": true,
       "methods": [
         { "name": "read", "parameterTypes": ["byte[]", "int", "org.treesitter.TSPoint"] }

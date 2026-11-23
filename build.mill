@@ -4,13 +4,38 @@ package build
 
 import mill.*, scalalib.*
 
-object salad extends ScalaModule {
+trait SaladModule extends ScalaModule {
   def scalaVersion = "3.9.0"
-  def prependShellScript = ""
-  def mvnDeps = Seq(
-    mvn"com.lihaoyi::ujson:4.4.3",
-    mvn"io.github.bonede:tree-sitter:0.26.6"
-  )
+  trait Tests extends ScalaTests, TestModule.Utest {
+    def utestVersion = "0.9.5"
+  }
+}
+
+object modules extends Module {
+  object core extends GrammarModule
+
+  object formatter extends SaladModule {
+    def moduleDeps = Seq(core)
+    object test extends Tests
+  }
+
+  object linter extends SaladModule {
+    def moduleDeps = Seq(core)
+    def mvnDeps = Seq(mvn"com.lihaoyi::ujson:4.4.3")
+    object test extends Tests
+  }
+
+  object cli extends SaladModule {
+    def moduleDeps = Seq(formatter, linter)
+    def prependShellScript = ""
+    object test extends Tests {
+      def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.scala-lang::scala3-compiler:${cli.scalaVersion()}")
+    }
+  }
+}
+
+trait GrammarModule extends SaladModule {
+  def mvnDeps = Seq(mvn"io.github.bonede:tree-sitter:0.26.6")
 
   def scalaGrammarResources = Task {
     val version = "0.26.13"
@@ -55,9 +80,4 @@ object salad extends ScalaModule {
   }
 
   override def resources = Task { super.resources() ++ Seq(scalaGrammarResources()) }
-
-  object test extends ScalaTests, TestModule.Utest {
-    def utestVersion = "0.9.5"
-    def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.scala-lang::scala3-compiler:${salad.scalaVersion()}")
-  }
 }

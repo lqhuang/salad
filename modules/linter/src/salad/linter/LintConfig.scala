@@ -1,4 +1,4 @@
-package salad
+package salad.linter
 
 final case class LintSetting(severity: Severity, options: Map[String, ujson.Value])
 

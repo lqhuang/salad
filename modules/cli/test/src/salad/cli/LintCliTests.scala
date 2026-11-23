@@ -1,4 +1,4 @@
-package salad
+package salad.cli
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream, PrintStream}
 import java.nio.charset.StandardCharsets.UTF_8

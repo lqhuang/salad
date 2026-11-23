@@ -1,4 +1,4 @@
-package salad
+package salad.linter
 
 import java.nio.charset.StandardCharsets.UTF_8
 import utest.*

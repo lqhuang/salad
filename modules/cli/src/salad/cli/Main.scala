@@ -1,4 +1,7 @@
-package salad
+package salad.cli
+
+import salad.formatter.{Formatter, Profile}
+import salad.linter.{LintConfig, Linter, Severity}
 
 import java.io.{IOException, InputStream, PrintStream}
 import java.nio.ByteBuffer

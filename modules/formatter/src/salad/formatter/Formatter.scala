@@ -1,4 +1,6 @@
-package salad
+package salad.formatter
+
+import salad.core.ScalaGrammar
 
 import java.nio.charset.StandardCharsets.UTF_8
 import org.treesitter.*

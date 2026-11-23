@@ -14,8 +14,8 @@ case "$version" in
 esac
 
 out=${MILL_OUTPUT_DIR:-out}
-./mill salad.assembly
+./mill modules.cli.assembly
 mkdir -p "$out/native"
 exec "$native_image" --no-fallback --exact-reachability-metadata \
   --enable-native-access=ALL-UNNAMED \
-  -cp "$out/salad/assembly.dest/out.jar" -o "$out/native/salad" salad.Main
+  -cp "$out/modules/cli/assembly.dest/out.jar" -o "$out/native/salad" salad.cli.Main

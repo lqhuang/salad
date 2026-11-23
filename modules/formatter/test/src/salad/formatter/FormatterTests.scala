@@ -1,4 +1,4 @@
-package salad
+package salad.formatter
 
 import utest.*
 
