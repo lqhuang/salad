@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { resolver } from '../engine.mjs'
+import { resolver } from '../engine.ts'
 
 test('channel selection, offline reuse, and rollback on digest failure', async (t) => {
   const storage = await mkdtemp(path.join(tmpdir(), 'salad-cache-'))
@@ -26,7 +26,7 @@ test('channel selection, offline reuse, and rollback on digest failure', async (
     .reverse()
   let offline = false,
     corrupt = false
-  t.mock.method(globalThis, 'fetch', async (url) => {
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
     assert.ok(!offline, 'unexpected network access')
     return new Response(
       url.startsWith('https:')

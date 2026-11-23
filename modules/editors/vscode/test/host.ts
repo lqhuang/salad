@@ -1,11 +1,11 @@
 // Run only in an isolated VS Code extension test host (see docs/dev/vscode.md).
-const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
-const os = require('node:os');
-const path = require('node:path');
-const vscode = require('vscode');
+import assert from 'node:assert/strict';
+import * as fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import * as vscode from 'vscode';
 
-exports.run = async () => {
+export async function run() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'salad-editor-'));
   try {
     const cfg = vscode.workspace.getConfiguration('salad');
@@ -16,7 +16,7 @@ exports.run = async () => {
     const line = ' val café = "🍕"; val x = null';
     await fs.writeFile(file, `object A {\n${line}\n}\n`);
     const doc = await vscode.workspace.openTextDocument(file);
-    await vscode.extensions.getExtension('lqhuang.salad').activate();
+    await vscode.extensions.getExtension('lqhuang.salad')!.activate();
     const findings = () => vscode.languages.getDiagnostics(doc.uri).filter(d => d.code === 'NoNull');
     for (let i = 0; !findings().length && i < 100; i++) await new Promise(r => setTimeout(r, 100));
     const [d] = findings();
@@ -26,7 +26,7 @@ exports.run = async () => {
     const change = new vscode.WorkspaceEdit();
     change.replace(doc.uri, d.range, '42');
     assert.ok(await vscode.workspace.applyEdit(change));
-    const edits = await vscode.commands.executeCommand('vscode.executeFormatDocumentProvider', doc.uri, {tabSize:2, insertSpaces:true});
+    const edits = await vscode.commands.executeCommand<vscode.TextEdit[]>('vscode.executeFormatDocumentProvider', doc.uri, {tabSize:2, insertSpaces:true});
     const formatted = new vscode.WorkspaceEdit();
     formatted.set(doc.uri, edits);
     assert.ok(await vscode.workspace.applyEdit(formatted));
@@ -36,4 +36,4 @@ exports.run = async () => {
     assert.equal(findings().length, 0, 'diagnostics cleared on save');
     console.log('Salad editor host checks passed');
   } finally { await fs.rm(dir, {recursive:true, force:true}); }
-};
+}

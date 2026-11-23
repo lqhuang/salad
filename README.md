@@ -21,7 +21,7 @@ With no paths, `fmt` scans the current directory recursively. Limit the path to 
 Place `salad.json` in the current working directory or pass `--config path`. Formatting settings are `profile` (`indentation` or `braces`) and `indentWidth` (2 or 4 spaces, default 2). Linter settings belong under `lint`.
 
 ```json
-{"profile": "braces", "indentWidth": 4}
+{ "profile": "braces", "indentWidth": 4 }
 ```
 
 ## Lint and apply conservative fixes
@@ -48,8 +48,11 @@ The two default rules are `RedundantFinalObject` and `RedundantCaseClassVal`, bo
       "NoVar": "warning",
       "PartialGet": "warning",
       "RedundantFinalObject": "off",
-      "ParameterNumber": {"severity": "warning", "options": {"maximum": 6}},
-      "ForbiddenImport": {"severity": "error", "options": {"prefixes": ["sun"]}}
+      "ParameterNumber": { "severity": "warning", "options": { "maximum": 6 } },
+      "ForbiddenImport": {
+        "severity": "error",
+        "options": { "prefixes": ["sun"] }
+      }
     }
   }
 }

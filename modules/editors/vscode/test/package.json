@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "source": "host.ts",
+  "main": "./dist/host.cjs",
+  "targets": {
+    "main": {
+      "context": "node",
+      "includeNodeModules": false,
+      "outputFormat": "commonjs"
+    }
+  }
+}
