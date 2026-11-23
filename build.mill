@@ -12,24 +12,26 @@ trait SaladModule extends ScalaModule {
 }
 
 object modules extends Module {
-  object core extends GrammarModule
+  object salad extends Module {
+    object core extends GrammarModule
 
-  object formatter extends SaladModule {
-    def moduleDeps = Seq(core)
-    object test extends Tests
-  }
+    object formatter extends SaladModule {
+      def moduleDeps = Seq(core)
+      object test extends Tests
+    }
 
-  object linter extends SaladModule {
-    def moduleDeps = Seq(core)
-    def mvnDeps = Seq(mvn"com.lihaoyi::ujson:4.4.3")
-    object test extends Tests
-  }
+    object linter extends SaladModule {
+      def moduleDeps = Seq(core)
+      def mvnDeps = Seq(mvn"com.lihaoyi::ujson:4.4.3")
+      object test extends Tests
+    }
 
-  object cli extends SaladModule {
-    def moduleDeps = Seq(formatter, linter)
-    def prependShellScript = ""
-    object test extends Tests {
-      def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.scala-lang::scala3-compiler:${cli.scalaVersion()}")
+    object cli extends SaladModule {
+      def moduleDeps = Seq(formatter, linter)
+      def prependShellScript = ""
+      object test extends Tests {
+        def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.scala-lang::scala3-compiler:${cli.scalaVersion()}")
+      }
     }
   }
 }

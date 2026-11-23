@@ -4,9 +4,9 @@ Salad formats and lints Scala 3 using tree-sitter, without compiling user code o
 
 ## Build and run
 
-The four Mill modules live under `modules/`, with matching Scala packages under `salad.*`. `core` loads the Scala grammar; `formatter` and `linter` each depend on `core`; `cli` combines both commands.
+The four Mill modules live under `modules/salad/`, with matching Scala packages under `salad.*`. `core` loads the Scala grammar; `formatter` and `linter` each depend on `core`; `cli` combines both commands.
 
-From this checkout, run `./mill 'modules.__.test'` for all JVM tests (requires a C compiler `cc`, or `CC`, to compile the pinned `tree-sitter-scala` 0.26.13 grammar). Set `JAVA_HOME` to a GraalVM 25 installation and run `./build-native.sh`. The executable is `out/native/salad`.
+From this checkout, run `./mill 'modules.salad.__.test'` for all JVM tests (requires a C compiler `cc`, or `CC`, to compile the pinned `tree-sitter-scala` 0.26.13 grammar). Set `JAVA_HOME` to a GraalVM 25 installation and run `./build-native.sh`. The executable is `out/native/salad`.
 
 ```sh
 out/native/salad fmt --check src/      # report files that would change
