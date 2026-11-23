@@ -1,5 +1,6 @@
 import * as vscode from 'vscode'
 import path from 'node:path'
+import process from 'node:process'
 import { register } from '../../../out/modules/editors/vscode/fullLinkJS.dest/main.js'
 import { resolver, run } from './engine.ts'
 
@@ -14,7 +15,8 @@ export function activate(context: vscode.ExtensionContext) {
           if (key === 'executablePath')
             return path.resolve(
               context.extensionPath,
-              '../../../out/native/salad',
+              '../../../out/modules/salad/cli/nativeImage.dest/native-executable' +
+                (process.platform === 'win32' ? '.exe' : ''),
             )
         }
         return config.get(key)

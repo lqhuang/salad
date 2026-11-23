@@ -10,13 +10,15 @@ export async function run() {
   try {
     const cfg = vscode.workspace.getConfiguration('salad');
     await cfg.update('useBundledArtifact', false, vscode.ConfigurationTarget.Global);
-    await cfg.update('executablePath', path.resolve(__dirname, '../../../../out/native/salad'), vscode.ConfigurationTarget.Global);
+    const extension = vscode.extensions.getExtension('lqhuang.salad')!;
+    const executable = path.resolve(extension.extensionPath, '../../../out/modules/salad/cli/nativeImage.dest/native-executable');
+    await cfg.update('executablePath', executable, vscode.ConfigurationTarget.Global);
     await fs.writeFile(path.join(dir, 'salad.json'), '{"lint":{"rules":{"NoNull":"error"}}}');
     const file = path.join(dir, 'Sample.scala');
     const line = ' val café = "🍕"; val x = null';
     await fs.writeFile(file, `object A {\n${line}\n}\n`);
     const doc = await vscode.workspace.openTextDocument(file);
-    await vscode.extensions.getExtension('lqhuang.salad')!.activate();
+    await extension.activate();
     const findings = () => vscode.languages.getDiagnostics(doc.uri).filter(d => d.code === 'NoNull');
     for (let i = 0; !findings().length && i < 100; i++) await new Promise(r => setTimeout(r, 100));
     const [d] = findings();

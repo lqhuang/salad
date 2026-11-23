@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "tooling",
+  "compilerOptions": {
+    /**
+     * Type Checking
+     */
+    "allowUnusedLabels": false,
+    "exactOptionalPropertyTypes": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "strict": true,
+
+    /**
+     * Modules
+     */
+    "allowArbitraryExtensions": false,
+    "allowImportingTsExtensions": true,
+    "allowUmdGlobalAccess": false,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "resolveJsonModule": true,
+    "resolvePackageJsonExports": true,
+    "resolvePackageJsonImports": true,
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": ".",
+    "types": ["node"],
+
+    /**
+     * Emit
+     */
+    "emitDeclarationOnly": true,
+    "noEmit": true,
+    "outDir": ".emit/toolchain",
+
+    /**
+     * JavaScript Support
+     */
+    "allowJs": false,
+    "checkJs": false,
+
+    /**
+     * Editor Support
+     */
+    // "disableSizeLimit": false,
+
+    /**
+     * Interop Constraints
+     */
+    "erasableSyntaxOnly": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+
+    /**
+     * Backwards Compatibility
+     */
+
+    /**
+     * Language and Environment
+     */
+    "lib": ["ESNext"], // base config could be as modern as possible, sub configs need to override it
+    "moduleDetection": "force",
+    "useDefineForClassFields": true,
+
+    /**
+     * Projects
+     */
+    "composite": true,
+
+    /**
+     * Output Formatting
+     */
+    "noErrorTruncation": true
+  },
+  "exclude": ["node_modules/", "dist/", "dist-*/", ".emit/"]
+}

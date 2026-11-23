@@ -6,12 +6,12 @@ Salad formats and lints Scala 3 using tree-sitter, without compiling user code o
 
 The four Mill modules live under `modules/salad/`, with matching Scala packages under `salad.*`. `core` loads the Scala grammar; `formatter` and `linter` each depend on `core`; `cli` combines both commands.
 
-From this checkout, run `./mill 'modules.salad.__.test'` for all JVM tests (requires a C compiler `cc`, or `CC`, to compile the pinned `tree-sitter-scala` 0.26.13 grammar). Set `JAVA_HOME` to a GraalVM 25 installation and run `./build-native.sh`. The executable is `out/native/salad`.
+From this checkout, run `./mill 'modules.salad.__.test'` for all JVM tests (requires a C compiler `cc`, or `CC`, to compile the pinned `tree-sitter-scala` 0.26.13 grammar). Run `./mill modules.salad.cli.nativeImage` to build the native CLI; Mill downloads GraalVM 25 and builds for this machine's CPU (`-march=native`). The executable is `out/modules/salad/cli/nativeImage.dest/native-executable`; the examples below call it `salad`.
 
 ```sh
-out/native/salad fmt --check src/      # report files that would change
-out/native/salad fmt src/              # rewrite changed .scala files
-out/native/salad fmt - < Example.scala # read stdin, write stdout
+salad fmt --check src/      # report files that would change
+salad fmt src/              # rewrite changed .scala files
+salad fmt - < Example.scala # read stdin, write stdout
 ```
 
 With no paths, `fmt` scans the current directory recursively. Limit the path to your source tree to avoid including generated or vendored Scala files. Exit status 0 means success, 1 means `--check` found changes, and 2 means a configuration, parsing, formatting, or I/O error. Salad checks all inputs before starting any writes; file replacements are atomic, not a transaction across files.
@@ -29,10 +29,10 @@ Place `salad.json` in the current working directory or pass `--config path`. For
 The recommended pipeline formats first, then applies lint fixes:
 
 ```sh
-out/native/salad fmt src/ && out/native/salad lint --fix src/
-out/native/salad lint src/                    # diagnostics only; never formats
-out/native/salad lint --fail-on-warning src/  # fail on warnings as well as errors
-out/native/salad lint --format json src/      # JSON diagnostic array on stdout
+salad fmt src/ && salad lint --fix src/
+salad lint src/                    # diagnostics only; never formats
+salad lint --fail-on-warning src/  # fail on warnings as well as errors
+salad lint --format json src/      # JSON diagnostic array on stdout
 ```
 
 Without paths, lint recursively scans the working directory. Paths are deduplicated and symlinks are not followed. Limit scans to source directories to avoid generated or vendored files. Lint parses independently: a formatter's unsupported conversion does not necessarily prevent linting that file.

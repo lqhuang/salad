@@ -34,9 +34,17 @@ object modules extends Module {
       object test extends Tests
     }
 
-    object cli extends SaladModule {
+    object cli extends SaladModule, mill.javalib.NativeImageModule {
       def moduleDeps = Seq(formatter, linter)
       def prependShellScript = ""
+      // Mill downloads this GraalVM, so `./mill modules.salad.cli.nativeImage` needs no local setup.
+      def jvmVersion = "graalvm-community:25.0.2"
+      // GitHub Actions sets CI; published binaries keep GraalVM's portable default CPU baseline.
+      def nativeImageForThisCpu = Task.Input { !Task.env.contains("CI") }
+      def nativeImageOptions = Task {
+        Seq("--no-fallback", "--exact-reachability-metadata", "--enable-native-access=ALL-UNNAMED") ++
+          Option.when(nativeImageForThisCpu())("-march=native")
+      }
       object test extends Tests {
         def mvnDeps = super.mvnDeps() ++ Seq(mvn"org.scala-lang::scala3-compiler:${cli.scalaVersion()}")
       }
@@ -73,6 +81,7 @@ trait GrammarModule extends SaladModule {
     val (osPart, ext) =
       if osName.contains("mac") then ("macos", "dylib")
       else if osName.contains("linux") then ("linux-gnu", "so")
+      else if osName.contains("windows") then ("windows", "dll")
       else throw IllegalStateException(s"unsupported OS for tree-sitter-scala build: $osName")
     val archPart =
       if archName.contains("aarch64") || archName.contains("arm64") then "aarch64"
@@ -84,8 +93,9 @@ trait GrammarModule extends SaladModule {
     os.makeDir.all(libDir)
     val srcDir = srcRoot / "src"
     val outLib = libDir / s"$archPart-$osPart-tree-sitter-scala.$ext"
-    val cc = sys.env.getOrElse("CC", "cc")
-    os.proc(cc, "-shared", "-fPIC", "-O2", s"-I$srcDir", srcDir / "parser.c", srcDir / "scanner.c", "-o", outLib).call()
+    val cc = sys.env.getOrElse("CC", if osPart == "windows" then "clang" else "cc")
+    val pic = Option.when(osPart != "windows")("-fPIC").toSeq
+    os.proc(cc, "-shared", pic, "-O2", s"-I$srcDir", srcDir / "parser.c", srcDir / "scanner.c", "-o", outLib).call(cwd = Task.dest)
     PathRef(resourcesDir)
   }
 

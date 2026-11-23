@@ -1,0 +1,154 @@
+name: Salad CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: JVM tests (Linux)
+    runs-on: ubuntu-slim
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: ./mill 'modules.salad.__.test'
+
+  build-native-image:
+    name: Build CLI (${{ matrix.asset }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, asset: salad-linux-x86_64 }
+          - { runner: ubuntu-26.04-arm, asset: salad-linux-aarch64 }
+          - { runner: macos-latest, asset: salad-darwin-aarch64 }
+          - { runner: windows-latest, asset: salad-windows-x86_64.exe }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        if: runner.os == 'Windows'
+      - name: Build native image
+        shell: bash
+        env:
+          MILL: ${{ runner.os == 'Windows' && './mill.bat' || './mill' }}
+        run: |
+          "$MILL" modules.salad.cli.nativeImage
+          cp out/modules/salad/cli/nativeImage.dest/native-executable* "${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+  smoke-test:
+    name: Smoke test (${{ matrix.asset }} on ${{ matrix.runner }})
+    needs: build-native-image
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest runner per platform: binaries built on the latest images must still run here.
+        include:
+          - { runner: ubuntu-22.04, asset: salad-linux-x86_64 }
+          - { runner: ubuntu-22.04-arm, asset: salad-linux-aarch64 }
+          - { runner: macos-15, asset: salad-darwin-aarch64 }
+          - { runner: windows-2022, asset: salad-windows-x86_64.exe }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ matrix.asset }}
+      - name: Format and lint with the release artifact
+        shell: bash
+        run: |
+          salad="./${{ matrix.asset }}"
+          chmod +x "$salad"
+          actual=$(printf 'object Sample {\n val x = 1\n}\n' | "$salad" fmt - | tr -d '\r')
+          test "$actual" = "$(printf 'object Sample:\n  val x = 1')"
+          findings=$(printf '%s\n' "$actual" | "$salad" lint --format json - | tr -d '\r')
+          test "$findings" = '[]'
+
+  vscode-extension:
+    name: VS Code extension (Linux)
+    needs:
+      - test
+      - build-native-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: salad-linux-x86_64
+          path: ${{ runner.temp }}/cli
+      - name: Install the CLI artifact where development mode expects it
+        run: install -D -m 755 "$RUNNER_TEMP/cli/salad-linux-x86_64" out/modules/salad/cli/nativeImage.dest/native-executable
+      - uses: pnpm/setup@v3.2.0
+        with:
+          runtime: node@26
+          install: false
+      - name: Build, test, and package extension
+        working-directory: modules/editors/vscode
+        run: |
+          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm exec vsce package --no-dependencies --allow-missing-repository --skip-license
+      - name: Exercise providers in the minimum supported VS Code
+        working-directory: modules/editors/vscode
+        run: |
+          mkdir "$RUNNER_TEMP/vscode"
+          curl --fail --location --retry 3 https://update.code.visualstudio.com/1.100.0/linux-x64/stable | tar xz --strip-components=1 -C "$RUNNER_TEMP/vscode"
+          xvfb-run -a "$RUNNER_TEMP/vscode/code" --no-sandbox --disable-gpu --disable-extensions --disable-workspace-trust \
+            --user-data-dir="$RUNNER_TEMP/profile" --extensionDevelopmentPath="$PWD" --extensionTestsPath="$PWD/test/dist/host.js"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: salad-vsix
+          path: modules/editors/vscode/*.vsix
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    needs:
+      - smoke-test
+      - vscode-extension
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Publish tested assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        shell: bash
+        run: |
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-beta\.(0|[1-9][0-9]*))?$ ]]; then
+            echo 'Expected vX.Y.Z or vX.Y.Z-beta.N' >&2
+            exit 1
+          fi
+          version=${TAG#v}
+          files=("assets/salad-${version%%-*}.vsix" assets/salad-linux-{x86_64,aarch64} assets/salad-darwin-aarch64 assets/salad-windows-x86_64.exe)
+          for file in "${files[@]}"; do test -s "$file"; done
+          flags=()
+          if [[ "$TAG" == *-beta.* ]]; then flags+=(--prerelease --latest=false); fi
+          gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"

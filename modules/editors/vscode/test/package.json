@@ -2,12 +2,12 @@
   "private": true,
   "type": "module",
   "source": "host.ts",
-  "main": "./dist/host.cjs",
+  "main": "./dist/host.js",
   "targets": {
     "main": {
       "context": "node",
       "includeNodeModules": false,
-      "outputFormat": "commonjs"
+      "outputFormat": "esmodule"
     }
   }
 }

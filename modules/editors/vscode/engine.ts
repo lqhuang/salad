@@ -7,7 +7,17 @@ import process from 'node:process'
 import { Buffer } from 'node:buffer'
 
 const releases = 'https://api.github.com/repos/lqhuang/salad/releases'
-const assetName = `salad-${process.platform}-${process.arch}${process.platform === 'win32' ? '.exe' : ''}`
+// Release assets use LLVM triple names: salad-<os>-<arch>, such as salad-darwin-aarch64.
+const os = (
+  { darwin: 'darwin', linux: 'linux', win32: 'windows' } as Record<
+    string,
+    string
+  >
+)[process.platform]
+const arch = ({ x64: 'x86_64', arm64: 'aarch64' } as Record<string, string>)[
+  process.arch
+]
+export const assetName = `salad-${os ?? process.platform}-${arch ?? process.arch}${process.platform === 'win32' ? '.exe' : ''}`
 
 type Release = {
   draft: boolean
