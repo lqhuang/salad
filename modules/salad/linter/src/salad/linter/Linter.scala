@@ -17,6 +17,11 @@ final case class LintDiagnostic(
 )
 final case class LintResult(source: String, diagnostics: Vector[LintDiagnostic])
 
+private[salad] final class LintSourceError(node: TSNode, val reason: String)
+    extends IllegalArgumentException(s"${node.getStartPoint.getRow + 1}:${node.getStartPoint.getColumn + 1}: $reason"):
+  val startByte: Int = node.getStartByte
+  val endByte: Int = node.getEndByte
+
 object Linter:
   val rules: Vector[LintRule] = LintRules.all
 
@@ -77,7 +82,7 @@ private[salad] final class LintDocument(val source: String):
 
   def text(n: TSNode): String = new String(bytes, n.getStartByte, n.getEndByte - n.getStartByte, UTF_8)
   def fail(n: TSNode, message: String): Nothing =
-    throw IllegalArgumentException(s"${n.getStartPoint.getRow + 1}:${n.getStartPoint.getColumn + 1}: $message")
+    throw LintSourceError(n, message)
 
   def deleteToken(n: TSNode): Option[LintEdit] =
     val end = n.getEndByte

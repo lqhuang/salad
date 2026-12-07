@@ -14,9 +14,13 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 object Main {
+  private val commands = Set("fmt", "format", "lint")
   private val usage = "Usage: salad fmt [--check] [--config path] [paths or -]\n" +
-    "       salad lint [--fix] [--fail-on-warning] [--format text|json] [--config path] [paths or -]"
-  private case class Layout(profile: Profile, indentWidth: Int, lint: LintConfig)
+    "       salad lint [--fix] [--fail-on-warning] [--format text|json] [--config path] [paths or -]\n" +
+    "       salad format --lsp [--config path]\n" +
+    "       salad lint --lsp [--config path]\n" +
+    "fmt and format are aliases."
+  private[cli] case class Layout(profile: Profile, indentWidth: Int, lint: LintConfig)
 
   def main(args: Array[String]): Unit = {
     val status = run(args.toIndexedSeq, Path.of("").toAbsolutePath.normalize(), System.in, System.out, System.err)
@@ -25,22 +29,26 @@ object Main {
 
   private[salad] def run(args: Seq[String], cwd: Path, in: InputStream, out: PrintStream, err: PrintStream): Int =
     try {
-      if (args == Seq("--help") || args == Seq("fmt", "--help") || args == Seq("lint", "--help")) {
+      if (args == Seq("--help") || (args.headOption.exists(commands) && args.tail == Seq("--help"))) {
         out.println(usage)
         return 0
       }
-      if (!args.headOption.exists(Set("fmt", "lint"))) throw new IllegalArgumentException(usage)
+      if (!args.headOption.exists(commands)) throw new IllegalArgumentException(usage)
       val lint = args.head == "lint"
+      var lsp = false
       var check = false
       var fix = false
       var failOnWarning = false
-      var outputFormat = "text"
+      var outputFormat = Option.empty[String]
       var config = Option.empty[Path]
       val inputs = Vector.newBuilder[String]
       var rest = args.tail.toList
       var options = true
       while (rest.nonEmpty) {
         rest match {
+          case "--lsp" :: tail if options =>
+            lsp = true
+            rest = tail
           case "--check" :: tail if options && !lint =>
             check = true
             rest = tail
@@ -51,7 +59,7 @@ object Main {
             failOnWarning = true
             rest = tail
           case "--format" :: format :: tail if options && lint && Set("text", "json")(format) =>
-            outputFormat = format
+            outputFormat = Some(format)
             rest = tail
           case "--format" :: _ if options && lint =>
             throw new IllegalArgumentException("--format requires text or json")
@@ -73,11 +81,14 @@ object Main {
       }
 
       val paths = inputs.result()
+      if (lsp && (paths.nonEmpty || check || fix || failOnWarning || outputFormat.nonEmpty))
+        throw new IllegalArgumentException("--lsp accepts only --config path, not batch options or input paths")
       if (paths.contains("-") && paths != Vector("-"))
         throw new IllegalArgumentException("stdin (-) cannot be combined with other inputs")
       val layout = readLayout(config.getOrElse(cwd.resolve("salad.json")), optional = config.isEmpty)
 
-      if (lint) return runLint(paths, cwd, in, out, err, layout.lint, fix, failOnWarning, outputFormat)
+      if (lsp) return SaladLanguageServer.run(lint, layout, in, out)
+      if (lint) return runLint(paths, cwd, in, out, err, layout.lint, fix, failOnWarning, outputFormat.getOrElse("text"))
 
       if (paths == Vector("-")) {
         val source = at("<stdin>")(UTF_8.newDecoder().decode(ByteBuffer.wrap(in.readAllBytes())).toString)

@@ -35,7 +35,21 @@
       "methods": [
         { "name": "read", "parameterTypes": ["byte[]", "int", "org.treesitter.TSPoint"] }
       ]
-    }
+    },
+    { "type": "salad.cli.SaladLanguageServer" },
+    { "type": "java.lang.Object" },
+    { "type": "java.util.List" },
+    { "type": "java.util.ImmutableCollections$List12" },
+    { "type": "java.util.ImmutableCollections$ListN" },
+    { "type": "org.eclipse.lsp4j.services.LanguageServer", "allDeclaredMethods": true },
+    { "type": "org.eclipse.lsp4j.services.LanguageClient", "allDeclaredMethods": true },
+    { "type": "org.eclipse.lsp4j.services.TextDocumentService", "allDeclaredMethods": true },
+    { "type": "org.eclipse.lsp4j.services.WorkspaceService", "allDeclaredMethods": true },
+    { "type": "org.eclipse.lsp4j.services.NotebookDocumentService" },
+    { "type": { "proxy": ["org.eclipse.lsp4j.services.LanguageClient", "org.eclipse.lsp4j.jsonrpc.Endpoint"] } },
+    { "type": "org.eclipse.lsp4j.jsonrpc.json.adapters.JsonElementTypeAdapter$Factory", "allDeclaredConstructors": true },
+    { "type": "org.eclipse.lsp4j.jsonrpc.messages.ResponseError", "allDeclaredFields": true },
+    { "type": "com.google.gson.internal.bind.JavaTimeTypeAdapters", "allDeclaredConstructors": true }
   ],
   "resources": [
     { "glob": "lib/*-tree-sitter.*" },

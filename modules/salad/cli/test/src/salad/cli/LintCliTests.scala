@@ -23,6 +23,19 @@ object LintCliTests extends TestSuite:
     (status, out.toString(UTF_8), err.toString(UTF_8))
 
   val tests = Tests {
+    test("LSP mode rejects batch inputs and never writes files") {
+      fixture { cwd =>
+        val source = "final object A { val x = 1 }\n"
+        val file = Files.writeString(cwd.resolve("A.scala"), source)
+        assert(run(cwd, Seq("format", "-"), source) == run(cwd, Seq("fmt", "-"), source))
+        for args <- Seq(Seq("fmt", "--lsp", "--check"), Seq("format", "--lsp", "A.scala"),
+            Seq("lint", "--lsp", "-"), Seq("lint", "--lsp", "--fix"),
+            Seq("lint", "--fail-on-warning", "--lsp"), Seq("lint", "--format", "text", "--lsp")) do
+          val (status, out, err) = run(cwd, args)
+          assert(status == 2, out.isEmpty, err.contains("--lsp"), Files.readString(file) == source)
+      }
+    }
+
     test("safe fixes compile and preserve case class access copy and runtime result") {
       for source <- Seq(
         "final object Sample { case class C(val x: Int)(val y: Int); def result: Int = { val c = C(19)(23); c.copy()(c.y).x + c.y } }\n",

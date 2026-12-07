@@ -36,13 +36,22 @@ object modules extends Module {
 
     object cli extends SaladModule, mill.javalib.NativeImageModule {
       def moduleDeps = Seq(formatter, linter)
+      // LSP4J requests a Gson version range; pin the version tested with the native metadata.
+      def mvnDeps = Seq(mvn"org.eclipse.lsp4j:org.eclipse.lsp4j:1.0.0", mvn"com.google.code.gson:gson:2.15.0".forceVersion())
+      // Forwarders copy LSP4J's RPC annotations, registering the same method twice.
+      def scalacOptions = super.scalacOptions() ++ Seq("-Xmixin-force-forwarders:false")
       def prependShellScript = ""
       // Mill downloads this GraalVM, so `./mill modules.salad.cli.nativeImage` needs no local setup.
       def jvmVersion = "graalvm-community:25.0.2"
+      // GraalVM 25.0.2 cannot embed Eclipse jar signer certificates (oracle/graal#14806).
+      def nativeImageClasspath = Seq(assembly())
       // GitHub Actions sets CI; published binaries keep GraalVM's portable default CPU baseline.
       def nativeImageForThisCpu = Task.Input { !Task.env.contains("CI") }
       def nativeImageOptions = Task {
-        Seq("--no-fallback", "--exact-reachability-metadata", "--enable-native-access=ALL-UNNAMED") ++
+        // LSP4J discovers services by annotation; Gson reflects over the protocol models and adapters.
+        Seq("--no-fallback", "--exact-reachability-metadata", "--enable-native-access=ALL-UNNAMED",
+          "-H:+UnlockExperimentalVMOptions", "-H:Preserve=package=org.eclipse.lsp4j,package=org.eclipse.lsp4j.adapters",
+          "-H:-UnlockExperimentalVMOptions") ++
           Option.when(nativeImageForThisCpu())("-march=native")
       }
       object test extends Tests {

@@ -68,6 +68,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8.0.2
         with:
           name: ${{ matrix.asset }}
@@ -80,6 +83,7 @@ jobs:
           test "$actual" = "$(printf 'object Sample:\n  val x = 1')"
           findings=$(printf '%s\n' "$actual" | "$salad" lint --format json - | tr -d '\r')
           test "$findings" = '[]'
+          python3 modules/salad/cli/test/lsp_stdio.py "$salad" -XX:MissingRegistrationReportingMode=Exit
 
   vscode-extension:
     name: VS Code extension (Linux)
