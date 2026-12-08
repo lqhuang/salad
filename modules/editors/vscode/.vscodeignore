@@ -1,4 +1,5 @@
 **
 !package.json
 !README.md
-!dist/**
+!ThirdPartyNotices.txt
+!dist/extension.js

@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "description": "Format and lint Scala buffers with the Salad CLI.",
   "engines": {
-    "vscode": "^1.100.0"
+    "vscode": "^1.146.0"
   },
   "extensionKind": [
     "workspace"
@@ -20,14 +20,6 @@
   },
   "main": "./dist/extension.js",
   "type": "module",
-  "source": "./extension.ts",
-  "targets": {
-    "main": {
-      "context": "node",
-      "includeNodeModules": false,
-      "outputFormat": "esmodule"
-    }
-  },
   "activationEvents": [
     "onLanguage:scala"
   ],
@@ -79,16 +71,20 @@
       }
     }
   },
-  "packageManager": "pnpm@12.21.0",
+  "packageManager": "pnpm@12.26.0",
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/vscode": "^1.146.0",
     "@vscode/vsce": "^4.1.1",
-    "parcel": "^3.0.0-alpha.3"
+    "@vscode/vsce-sign": "^2.1.1",
+    "rolldown": "^1.4.0"
   },
   "scripts": {
-    "build": "(cd ../../.. && ./mill modules.editors.vscode.fullLinkJS) && parcel build . ./test --no-source-maps",
+    "build": "(cd ../../.. && ./mill modules.editors.vscode.fullLinkJS) && node build.ts",
     "vscode:prepublish": "pnpm run build",
     "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
   }
 }

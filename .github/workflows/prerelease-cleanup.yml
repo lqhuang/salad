@@ -1,0 +1,38 @@
+name: Prerelease cleanup
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch: # Preview only.
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Find expired beta releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          cutoff=$(date -u --date='7 days ago' +%FT%TZ)
+          expired='select(.prerelease == true and .draft == false
+            and (.tag_name | test("^v(0|[1-9][0-9]*)([.](0|[1-9][0-9]*)){2}-beta[.](0|[1-9][0-9]*)$"))
+            and .published_at != null and .published_at < $cutoff)'
+
+          # Finish pagination before deletions can shift the page boundaries.
+          gh api --paginate "$releases?per_page=100" |
+            jq -r --arg cutoff "$cutoff" ".[] | $expired | .id" > "$RUNNER_TEMP/expired-ids"
+          while read -r id; do
+            # A maintainer can promote a beta after the listing.
+            tag=$(gh api "$releases/$id" | jq -r --arg cutoff "$cutoff" "$expired | .tag_name")
+            [[ -n "$tag" ]] || continue
+            if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+              gh api --method DELETE "$releases/$id"
+              echo "Deleted $tag"
+            else
+              echo "Would delete $tag"
+            fi
+          done < "$RUNNER_TEMP/expired-ids"

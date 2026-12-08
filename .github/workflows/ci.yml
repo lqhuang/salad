@@ -6,6 +6,11 @@ on:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Publish a new beta from main after all checks pass
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -100,8 +105,6 @@ jobs:
         with:
           name: salad-linux-x86_64
           path: ${{ runner.temp }}/cli
-      - name: Install the CLI artifact where development mode expects it
-        run: install -D -m 755 "$RUNNER_TEMP/cli/salad-linux-x86_64" out/modules/salad/cli/nativeImage.dest/native-executable
       - uses: pnpm/setup@v3.2.0
         with:
           runtime: node@26
@@ -109,17 +112,25 @@ jobs:
       - name: Build, test, and package extension
         working-directory: modules/editors/vscode
         run: |
-          npm install --global "$(node -p 'require("./package.json").packageManager')"
+          npm install --global "$(jq -r .packageManager package.json)"
           pnpm install --frozen-lockfile
           pnpm test
           pnpm exec vsce package --no-dependencies --allow-missing-repository --skip-license
-      - name: Exercise providers in the minimum supported VS Code
+      - name: Exercise the VSIX in stable VS Code
         working-directory: modules/editors/vscode
         run: |
           mkdir "$RUNNER_TEMP/vscode"
-          curl --fail --location --retry 3 https://update.code.visualstudio.com/1.100.0/linux-x64/stable | tar xz --strip-components=1 -C "$RUNNER_TEMP/vscode"
+          curl --fail --location --retry 3 https://update.code.visualstudio.com/latest/linux-x64/stable | tar xz --strip-components=1 -C "$RUNNER_TEMP/vscode"
+          test "$(unzip -Z1 *.vsix | grep -E '\.[cm]?js$')" = 'extension/dist/extension.js'
+          unzip -q *.vsix -d "$RUNNER_TEMP/vsix"
+          extension="$RUNNER_TEMP/vsix/extension"
+          # VS Code uses the containing extension's module type for a .js test runner.
+          cp test/dist/host.js "$extension/host.js"
+          echo '{"folders":[{"path":"."}]}' > "$RUNNER_TEMP/vsix/test.code-workspace"
+          export SALAD_TEST_EXECUTABLE="$RUNNER_TEMP/cli/salad-linux-x86_64"
+          chmod +x "$SALAD_TEST_EXECUTABLE"
           xvfb-run -a "$RUNNER_TEMP/vscode/code" --no-sandbox --disable-gpu --disable-extensions --disable-workspace-trust \
-            --user-data-dir="$RUNNER_TEMP/profile" --extensionDevelopmentPath="$PWD" --extensionTestsPath="$PWD/test/dist/host.js"
+            --user-data-dir="$RUNNER_TEMP/profile" --extensionDevelopmentPath="$extension" --extensionTestsPath="$extension/host.js" "$RUNNER_TEMP/vsix/test.code-workspace"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: salad-vsix
@@ -128,7 +139,9 @@ jobs:
 
   release:
     name: Publish GitHub release
-    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    if: >-
+      (github.ref_type == 'tag' && !inputs.prerelease) ||
+      (github.event_name == 'workflow_dispatch' && inputs.prerelease && github.ref == 'refs/heads/main')
     needs:
       - smoke-test
       - vscode-extension
@@ -146,6 +159,10 @@ jobs:
           TAG: ${{ github.ref_name }}
         shell: bash
         run: |
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            base=$(unzip -p assets/salad-*.vsix extension/package.json | jq -er '.version')
+            TAG="v${base}-beta.${GITHUB_RUN_NUMBER}"
+          fi
           if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-beta\.(0|[1-9][0-9]*))?$ ]]; then
             echo 'Expected vX.Y.Z or vX.Y.Z-beta.N' >&2
             exit 1
@@ -153,6 +170,10 @@ jobs:
           version=${TAG#v}
           files=("assets/salad-${version%%-*}.vsix" assets/salad-linux-{x86_64,aarch64} assets/salad-darwin-aarch64 assets/salad-windows-x86_64.exe)
           for file in "${files[@]}"; do test -s "$file"; done
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            # Reserve the tag at the tested commit. Never move an existing tag.
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" --silent -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          fi
           flags=()
           if [[ "$TAG" == *-beta.* ]]; then flags+=(--prerelease --latest=false); fi
           gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"

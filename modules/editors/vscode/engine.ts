@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { access, chmod, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
@@ -36,9 +35,9 @@ async function request(url: string) {
 async function download(channel: string, target: string) {
   let release: Release | undefined
   for (let page = 1; ; page++) {
-    const batch: Release[] = await (
+    const batch = (await (
       await request(`${releases}?per_page=100&page=${page}`)
-    ).json()
+    ).json()) as Release[]
     for (const r of batch) {
       if (
         !r.draft &&
@@ -96,7 +95,7 @@ export function resolver(
         return explicit
       }
       // Search absolute PATH entries only; never execute a binary from the project by accident.
-      for (const dir of (process.env.PATH ?? '')
+      for (const dir of (process.env['PATH'] ?? '')
         .split(path.delimiter)
         .filter((p) => path.isAbsolute(p))) {
         const bin = path.join(
@@ -131,57 +130,4 @@ export function resolver(
       )
     return pending.get(target)!
   }
-}
-
-export async function run(
-  resolve: () => Promise<string>,
-  action: 'fmt' | 'lint',
-  source: string,
-  filename: string,
-  workspace?: string,
-) {
-  const bin = await resolve()
-  const args =
-    action === 'fmt' ? ['fmt', '-'] : ['lint', '--format', 'json', '-']
-  const stdout = await new Promise<string>((ok, fail) => {
-    const child = execFile(
-      bin,
-      args,
-      {
-        cwd: workspace ?? path.dirname(filename),
-        maxBuffer: 32 * 1024 * 1024,
-        timeout: 60000,
-      },
-      (err, out, stderr) => {
-        if (err && !(action === 'lint' && err.code === 1))
-          fail(new Error(stderr.trim() || err.message))
-        else ok(out)
-      },
-    )
-    child.stdin!.on('error', (e: NodeJS.ErrnoException) => {
-      if (e.code !== 'EPIPE') fail(e)
-    })
-    child.stdin!.end(source, 'utf8')
-  })
-  if (action === 'fmt') return stdout
-  // Tree-sitter reports one-based UTF-8 byte columns; VS Code uses zero-based UTF-16.
-  const lines = source.split('\n')
-  const column = (line: number, byte: number) =>
-    Buffer.from(lines[line - 1])
-      .subarray(0, byte - 1)
-      .toString().length
-  return JSON.parse(stdout).map(
-    (r: {
-      line: number
-      endLine: number
-      column: number
-      endColumn: number
-    }) => ({
-      ...r,
-      line: r.line - 1,
-      endLine: r.endLine - 1,
-      column: column(r.line, r.column),
-      endColumn: column(r.endLine, r.endColumn),
-    }),
-  )
 }
